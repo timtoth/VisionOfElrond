@@ -34,10 +34,13 @@
 
   <ItemGroup>
     <EmbeddedResource Include="default-prompt-rules.json" LogicalName="JiMEOverlay.default-prompt-rules.json" />
+    <!-- The test harness is its own plugin with its own project. -->
+    <Compile Remove="harness\**" />
+    <None Remove="harness\**" />
   </ItemGroup>
 
-  <!-- Copy the built plugin straight into the game's BepInEx plugins folder. -->
-  <Target Name="DeployToGame" AfterTargets="Build">
+  <!-- Opt-in install: dotnet build -c Release -p:Deploy=true copies the plugin into the game's BepInEx plugins folder. -->
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
     <MakeDir Directories="$(GameDir)\BepInEx\plugins\JiMEOverlay" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameDir)\BepInEx\plugins\JiMEOverlay" />
   </Target>

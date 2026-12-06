@@ -15,7 +15,7 @@ namespace JiMEOverlay
     {
         public const string PluginGuid = "com.timto.jimeoverlay";
         public const string PluginName = "JiME Overlay";
-        public const string PluginVersion = "0.9.2";
+        public const string PluginVersion = "0.9.3";
 
         private const int WindowId = 0x4A694D45; // "JiME"
         private const float RefreshInterval = 0.5f;
@@ -42,6 +42,8 @@ namespace JiMEOverlay
         private const float TooltipCursorGap = 20f; // space between the cursor and a tooltip with no anchor
         private const int MaxTooltipPositionLogs = 12; // distinct hovered things logged per session
         private readonly HashSet<string> _loggedTooltipPositions = new HashSet<string>();
+        // Where the tooltip was last drawn; read by the test harness to screenshot it.
+        private Rect? _lastTooltipRect;
         private HoverTooltips _tooltips;
         private GUIStyle _tooltipStyle;
         private GameStyle _gameStyle;
@@ -215,6 +217,7 @@ namespace JiMEOverlay
             var text = _tooltips.Text;
             if (string.IsNullOrEmpty(text))
             {
+                _lastTooltipRect = null;
                 return;
             }
             if (_tooltipStyle == null)
@@ -248,6 +251,7 @@ namespace JiMEOverlay
             }
             var rect = new Rect(x, Mathf.Clamp(y, 4f, Mathf.Max(4f, Screen.height - height - 4f)), width, height);
             LogTooltipPosition(rect, anchor);
+            _lastTooltipRect = rect;
 
             var oldColor = GUI.color;
             if (useGame && _gameStyle.HasFrame)
