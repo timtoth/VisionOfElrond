@@ -38,7 +38,9 @@ switched on or off for the next launch with `.\harness\jime.ps1 plugin overlay o
 |---|---|
 | `status` | Scene, whether an adventure is loaded, whether a popup is open, loaded plugins, screen size |
 | `state [-All]` | Adventure, round, phase, threat, heroes, enemies (with enemy-bar icon boxes), map nodes (with ids and screen points; `-All` includes hidden ones), open popup |
-| `popup` | The open popup's text, buttons and screen box |
+| `popup` | The open popup's text, buttons and screen box (`open: false` if none) |
+| `buttons [-Contains text]` | Every visible menu/UI button (title screen, load game, settings, hero select...) with index, label and screen box |
+| `ui <index or label>` | Press any visible UI button, e.g. `ui Load Game`; exact label match wins, then substring. Delete/reset buttons are refused without `-Force` (also for `press` on a delete/reset-adventure popup) |
 | `press <index or label>` | Press a popup button, exactly like a click |
 | `click <nodeId>` | Click a map token or terrain piece |
 | `focus <nodeId>` | Centre the camera on a node |
@@ -55,7 +57,7 @@ switched on or off for the next launch with `.\harness\jime.ps1 plugin overlay o
 An agent tests a feature with the same loop a person would, but reads JSON and screenshots instead
 of watching the screen:
 
-1. **Get to the situation.** `start`, then `state` and `popup` to see where the game is. Advance with
+1. **Get to the situation.** `start`, then `state` and `popup` to see where the game is. Use `buttons` and `ui` to get through menus (e.g. `ui Load Game`), then advance with
    `press` (e.g. `press Continue`) and `click` until the thing under test is on screen.
 2. **Act.** For a tooltip: `hover <nodeId>`. For a prompt rule: trigger the popup and read `popup`.
 3. **Check behaviour.** Compare the JSON to what's expected: `overlay` for the tooltip's text and box,

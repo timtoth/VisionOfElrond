@@ -23,10 +23,14 @@ namespace JiMETestHarness
                 (b, q) => Main(GameProbe.Status));
             Add("GET /state", "Full game state: adventure, round, threat, heroes, enemies, map nodes with screen positions, open popup. ?all=1 includes hidden nodes.",
                 (b, q) => Main(() => GameProbe.State(Flag(q, "all"))));
-            Add("GET /popup", "The open popup's text, buttons and screen box, or null.",
+            Add("GET /popup", "The open popup's text, buttons and screen box, or {open: false}.",
                 (b, q) => Main(GameProbe.Popup));
-            Add("POST /popup/press", "Press a popup button like a mouse click. Body: {index} or {label} (case-insensitive substring).",
-                (b, q) => Main(() => GameProbe.PressPopupButton(b.Value<int?>("index"), b.Value<string>("label"))));
+            Add("POST /popup/press", "Press a popup button like a mouse click. Body: {index} or {label} (case-insensitive substring), force? (needed when the button or popup mentions delete/reset).",
+                (b, q) => Main(() => GameProbe.PressPopupButton(b.Value<int?>("index"), b.Value<string>("label"), b.Value<bool?>("force") ?? false)));
+            Add("GET /ui/buttons", "Every visible clickable NGUI control (menus, settings, hero select...) with label, index and screen box. ?contains=<text> filters.",
+                (b, q) => Main(() => UiProbe.Buttons(q.TryGetValue("contains", out var c) ? c : null)));
+            Add("POST /ui/press", "Press any visible NGUI button like a mouse click. Body: {index} from /ui/buttons or {label} (exact match first, then substring), force? (needed for delete/reset buttons).",
+                (b, q) => Main(() => UiProbe.Press(b.Value<int?>("index"), b.Value<string>("label"), b.Value<bool?>("force") ?? false)));
             Add("POST /node/click", "Click a map node (token or terrain) like a mouse click. Body: {id} from /state.",
                 (b, q) => Main(() => GameProbe.ClickNode(RequireId(b))));
             Add("POST /node/focus", "Move the camera to a map node. Body: {id}.",

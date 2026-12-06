@@ -19,7 +19,8 @@ param(
     [string] $Contains,
     [int] $Max = 200,
     [int] $TimeoutSeconds = 180,
-    [switch] $All
+    [switch] $All,
+    [switch] $Force
 )
 
 $ErrorActionPreference = "Stop"
@@ -101,6 +102,9 @@ Look
   mouse                      Where the game sees the mouse.
 
 Act
+  buttons [-Contains text]   Every visible menu/UI button with its index, label and screen box.
+  ui <index|label>           Press any visible UI button, e.g. "ui Load Game" (like a click).
+                             Delete/reset buttons (and delete/reset-adventure popups) need -Force.
   press <index|label>        Press a popup button (like a click).
   click <nodeId>             Click a map token or terrain piece.
   focus <nodeId>             Centre the camera on a map node.
@@ -116,7 +120,13 @@ Act
     }
     "quit" {
         if (-not (Test-GameRunning)) { Out-Json @{ quitting = $false; reason = "The game isn't running." }; break }
-        try { Out-Json (Invoke-Harness POST "/quit") } catch { Stop-Process -Name JiME; Out-Json @{ quitting = $true; forced = $true } }
+        $forced = $false
+        try { Invoke-Harness POST "/quit" | Out-Null } catch { Stop-Process -Name JiME; $forced = $true }
+        # Wait for the process to end so a following install doesn't find the plugin file locked.
+        $deadline = (Get-Date).AddSeconds(90)
+        while ((Test-GameRunning) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        if (Test-GameRunning) { Stop-Process -Name JiME -Force; $forced = $true; Start-Sleep 2 }
+        Out-Json @{ quit = -not (Test-GameRunning); forced = $forced }
     }
     "status" { Out-Json (Invoke-Harness GET "/status") }
     "install" {
@@ -154,9 +164,20 @@ Act
         Out-Json (Invoke-Harness GET "/log$q")
     }
     "mouse" { Out-Json (Invoke-Harness GET "/mouse") }
+    "buttons" {
+        $q = if ($Contains) { "?contains=" + [uri]::EscapeDataString($Contains) } else { "" }
+        Out-Json (Invoke-Harness GET "/ui/buttons$q")
+    }
+    "ui" {
+        $target = Arg 0 "button index or label"
+        $body = if ($target -match '^\d+$') { @{ index = [int]$target } } else { @{ label = ($Rest -join " ") } }
+        if ($Force) { $body.force = $true }
+        Out-Json (Invoke-Harness POST "/ui/press" $body)
+    }
     "press" {
         $target = Arg 0 "button index or label"
         $body = if ($target -match '^\d+$') { @{ index = [int]$target } } else { @{ label = ($Rest -join " ") } }
+        if ($Force) { $body.force = $true }
         Out-Json (Invoke-Harness POST "/popup/press" $body)
     }
     "click" { Out-Json (Invoke-Harness POST "/node/click" @{ id = [int](Arg 0 "node id") }) }

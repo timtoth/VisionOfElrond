@@ -168,11 +168,12 @@ namespace JiMETestHarness
             var popup = OpenPopup();
             if (popup == null)
             {
-                return null;
+                return new { open = false };
             }
             var label = PopupTextRef(popup);
             return new
             {
+                open = true,
                 name = popup.name,
                 text = label != null ? label.text : null,
                 buttons = Buttons(popup).Select((b, i) => new { index = i, label = ButtonText(b), enabled = IsEnabled(b) }).ToList(),
@@ -180,7 +181,7 @@ namespace JiMETestHarness
             };
         }
 
-        public static object PressPopupButton(int? index, string label)
+        public static object PressPopupButton(int? index, string label, bool force)
         {
             var popup = OpenPopup() ?? throw new HarnessException("No popup is open.");
             var buttons = Buttons(popup);
@@ -205,6 +206,11 @@ namespace JiMETestHarness
             if (!IsEnabled(target))
             {
                 throw new HarnessException($"Button \"{ButtonText(target)}\" is disabled.");
+            }
+            var popupText = PopupTextRef(popup) != null ? PopupTextRef(popup).text : "";
+            if (!force && (UiProbe.Destructive.IsMatch(ButtonText(target) ?? "") || UiProbe.DestructivePopup.IsMatch(popupText ?? "")))
+            {
+                throw new HarnessException($"Pressing \"{ButtonText(target)}\" here looks destructive (the button or popup mentions delete/reset); pass force: true if you really mean it.");
             }
             // Same as a mouse click: GameViewButton raises its Clicked event from OnButtonClicked.
             ButtonClicked.Invoke(target, null);
