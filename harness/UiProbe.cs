@@ -34,6 +34,25 @@ namespace JiMETestHarness
 
         public static object Press(int? index, string label, bool force)
         {
+            var target = Resolve(index, label, force);
+            UICamera.Notify(target.Go, "OnClick", null);
+            return new { pressed = target.Label, name = target.Go.name };
+        }
+
+        // For a real mouse click: the centre of the button on screen (gui space), after the same checks as Press.
+        public static Vector2 Locate(int? index, string label, bool force, out string pressed)
+        {
+            var target = Resolve(index, label, force);
+            if (!target.Rect.HasValue)
+            {
+                throw new HarnessException($"\"{target.Label}\" has no on-screen box to click.");
+            }
+            pressed = target.Label;
+            return target.Rect.Value.center;
+        }
+
+        private static Entry Resolve(int? index, string label, bool force)
+        {
             List<Entry> all = Find(null);
             Entry target;
             if (index.HasValue)
@@ -47,7 +66,9 @@ namespace JiMETestHarness
             else if (!string.IsNullOrEmpty(label))
             {
                 // Prefer an exact label match, then a substring match.
+                // Exact label first, then exact object name (e.g. Sprite_Options), then label substring.
                 target = all.FirstOrDefault(e => string.Equals(e.Label, label, StringComparison.OrdinalIgnoreCase))
+                    ?? all.FirstOrDefault(e => string.Equals(e.Go.name, label, StringComparison.OrdinalIgnoreCase))
                     ?? all.FirstOrDefault(e => (e.Label ?? "").IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0)
                     ?? throw new HarnessException($"No visible button contains \"{label}\". Buttons: {string.Join(" | ", all.Select(e => e.Label))}");
             }
@@ -63,8 +84,7 @@ namespace JiMETestHarness
             {
                 throw new HarnessException($"\"{target.Label}\" looks destructive (delete/reset); pass force: true if you really mean it.");
             }
-            UICamera.Notify(target.Go, "OnClick", null);
-            return new { pressed = target.Label, name = target.Go.name };
+            return target;
         }
 
         private static List<Entry> Find(string contains)

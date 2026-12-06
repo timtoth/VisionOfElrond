@@ -40,6 +40,21 @@ namespace JiMETestHarness
             }
         }
 
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extraInfo);
+
+        private const uint LeftDown = 0x0002;
+        private const uint LeftUp = 0x0004;
+
+        // A real left click where the cursor is. Call off the main thread: down and up must land in
+        // different frames for Unity to see a click, so this sleeps between them.
+        public static void ClickHere()
+        {
+            mouse_event(LeftDown, 0, 0, 0, UIntPtr.Zero);
+            System.Threading.Thread.Sleep(80);
+            mouse_event(LeftUp, 0, 0, 0, UIntPtr.Zero);
+        }
+
         // Where Unity currently sees the mouse, in gui space.
         public static Vector2 Position()
         {

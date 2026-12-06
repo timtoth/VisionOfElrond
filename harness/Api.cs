@@ -41,7 +41,28 @@ namespace JiMETestHarness
                 (b, q) => Main(() => MoveMouse(GameProbe.EnemyIconPoint(RequireId(b)))));
             Add("POST /mouse/move", "Move the real mouse to a game-window point. Body: {x, y} in pixels from the window's top-left.",
                 (b, q) => Main(() => MoveMouse(new UnityEngine.Vector2(Require<float>(b, "x"), Require<float>(b, "y")))));
-            Add("GET /mouse", "Where the game sees the mouse, in pixels from the window's top-left.",
+            Add("POST /mouse/click", "A real left click (moves the real mouse). Body: {x, y} in game-window pixels, or omit them to click where the mouse is.",
+                (b, q) =>
+                {
+                    if (b["x"] != null)
+                    {
+                        Main(() => MoveMouse(new UnityEngine.Vector2(Require<float>(b, "x"), Require<float>(b, "y"))));
+                        System.Threading.Thread.Sleep(100);
+                    }
+                    NativeMouse.ClickHere();
+                    return new { clicked = true };
+                });
+            Add("POST /ui/click", "Like /ui/press, but with a real mouse click on the button's centre, for controls that ignore NGUI's click message. Same body.",
+                (b, q) =>
+                {
+                    string pressed = null;
+                    var point = (UnityEngine.Vector2)Main(() => UiProbe.Locate(b.Value<int?>("index"), b.Value<string>("label"), b.Value<bool?>("force") ?? false, out pressed));
+                    Main(() => MoveMouse(point));
+                    System.Threading.Thread.Sleep(100);
+                    NativeMouse.ClickHere();
+                    return new { clicked = pressed, at = new { x = Math.Round(point.x, 1), y = Math.Round(point.y, 1) } };
+                });
+            Add("GET /mouse","Where the game sees the mouse, in pixels from the window's top-left.",
                 (b, q) => Main(() => { var p = NativeMouse.Position(); return new { x = p.x, y = p.y }; }));
             Add("POST /screenshot", "Save a PNG. Body: {name?, region?: {x,y,width,height} | \"popup\" | \"tooltip\" | \"panel\", padding?, scale? (0.05-1)}. Returns its path.",
                 (b, q) => _plugin.RunCoroutine<object>(done => Screenshots.Capture(b, done)));

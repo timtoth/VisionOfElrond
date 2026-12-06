@@ -20,7 +20,8 @@ param(
     [int] $Max = 200,
     [int] $TimeoutSeconds = 180,
     [switch] $All,
-    [switch] $Force
+    [switch] $Force,
+    [switch] $Real
 )
 
 $ErrorActionPreference = "Stop"
@@ -103,7 +104,7 @@ Look
 
 Act
   buttons [-Contains text]   Every visible menu/UI button with its index, label and screen box.
-  ui <index|label>           Press any visible UI button, e.g. "ui Load Game" (like a click).
+  ui <index|label> [-Real]   Press any visible UI button by label or object name, e.g. "ui Load Game". -Real uses a real mouse click.
                              Delete/reset buttons (and delete/reset-adventure popups) need -Force.
   press <index|label>        Press a popup button (like a click).
   click <nodeId>             Click a map token or terrain piece.
@@ -111,6 +112,7 @@ Act
   hover <nodeId>             Move the real mouse over a map node (for tooltips).
   hover-enemy <enemyId>      Move the real mouse over an enemy's icon in the enemy bar.
   move <x> <y>               Move the real mouse to a game-window point (pixels from the top-left).
+  clickat [<x> <y>]          A real left click at a game-window point (or where the mouse is).
   raw <GET|POST> <path> [json]   Call any endpoint directly.
 "@
     }
@@ -172,7 +174,7 @@ Act
         $target = Arg 0 "button index or label"
         $body = if ($target -match '^\d+$') { @{ index = [int]$target } } else { @{ label = ($Rest -join " ") } }
         if ($Force) { $body.force = $true }
-        Out-Json (Invoke-Harness POST "/ui/press" $body)
+        Out-Json (Invoke-Harness POST $(if ($Real) { "/ui/click" } else { "/ui/press" }) $body)
     }
     "press" {
         $target = Arg 0 "button index or label"
@@ -185,6 +187,7 @@ Act
     "hover" { Out-Json (Invoke-Harness POST "/node/hover" @{ id = [int](Arg 0 "node id") }) }
     "hover-enemy" { Out-Json (Invoke-Harness POST "/enemy/hover" @{ id = [int](Arg 0 "enemy id") }) }
     "move" { Out-Json (Invoke-Harness POST "/mouse/move" @{ x = [double](Arg 0 "x"); y = [double](Arg 1 "y") }) }
+    "clickat" { $body = if ($Rest) { @{ x = [double](Arg 0 "x"); y = [double](Arg 1 "y") } } else { @{} }; Out-Json (Invoke-Harness POST "/mouse/click" $body) }
     "raw" {
         $method = (Arg 0 "method").ToUpperInvariant(); $path = Arg 1 "path"
         $body = if ($Rest.Count -gt 2) { ($Rest[2..($Rest.Count - 1)] -join " ") | ConvertFrom-Json } else { $null }

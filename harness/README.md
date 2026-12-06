@@ -40,12 +40,13 @@ switched on or off for the next launch with `.\harness\jime.ps1 plugin overlay o
 | `state [-All]` | Adventure, round, phase, threat, heroes, enemies (with enemy-bar icon boxes), map nodes (with ids and screen points; `-All` includes hidden ones), open popup |
 | `popup` | The open popup's text, buttons and screen box (`open: false` if none) |
 | `buttons [-Contains text]` | Every visible menu/UI button (title screen, load game, settings, hero select...) with index, label and screen box |
-| `ui <index or label>` | Press any visible UI button, e.g. `ui Load Game`; exact label match wins, then substring. Delete/reset buttons are refused without `-Force` (also for `press` on a delete/reset-adventure popup) |
+| `ui <index or label> [-Real]` | Press any visible UI button by label or object name, e.g. `ui Load Game` or `ui Sprite_Options`; exact label, then exact name, then label substring. `-Real` clicks it with the real mouse, for controls that ignore NGUI's click message (e.g. the options gear). Delete/reset buttons are refused without `-Force` (also for `press` on a delete/reset-adventure popup) |
 | `press <index or label>` | Press a popup button, exactly like a click |
 | `click <nodeId>` | Click a map token or terrain piece |
 | `focus <nodeId>` | Centre the camera on a node |
 | `hover <nodeId>` / `hover-enemy <enemyId>` | Move the real mouse over a node or an enemy icon |
 | `move <x> <y>` / `mouse` | Move the real mouse / read where the game sees it |
+| `clickat [<x> <y>]` | A real left click at a game-window point, or where the mouse is |
 | `shot [-Name n] [-Region r] [-Scale s] [-Padding p]` | Screenshot. Regions: `popup`, `tooltip` (overlay's), `panel` (overlay's), or `'x,y,width,height'` |
 | `overlay` | The overlay's panel and tooltip: visible, text, what's hovered, on-screen boxes |
 | `log [-After seq] [-Contains text]` | Recent log lines from every plugin and Unity, numbered; pass the last number back as `-After` |

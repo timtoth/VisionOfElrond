@@ -132,6 +132,20 @@ The build copies the plugin straight into the game's `BepInEx\plugins\JiMEOverla
 game is installed somewhere else, change `GameDir` in `JiMEOverlay.csproj`. The game only picks up a
 new build on restart.
 
+## Crash on exit (Clean Exit plugin)
+
+With BepInEx installed, JiME crashes on about two closes in three, after it has finished quitting: Unity
+writes a crash report and Windows logs an APPCRASH (in `mono-2.0-bdwgc.dll` or `ntdll.dll`). It happens
+with BepInEx and no plugins at all, and never with the unmodded game, so it's BepInEx with this Unity
+version, not the overlay. Saves aren't affected: the game saves before it gets that far.
+
+`cleanexit\` is a tiny separate plugin that fixes it. Once the game and Unity have run every scripted
+quit step (the game's own quit handlers, scene teardown, `PlayerPrefs`), it ends the process with exit
+code 0, skipping the native teardown where the crash happens. In testing, closes went from mostly
+crashing to 0 crashes in 7. Install it with
+`dotnet build cleanexit\JiMECleanExit.csproj -c Release -p:Deploy=true`; turn it off with
+`[General] Enabled = false` in `BepInEx\config\com.timto.jimecleanexit.cfg`.
+
 ## Uninstall
 
 Delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`, `changelog.txt` and the `BepInEx`

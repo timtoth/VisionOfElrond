@@ -37,6 +37,8 @@
     <!-- The test harness is its own plugin with its own project. -->
     <Compile Remove="harness\**" />
     <None Remove="harness\**" />
+    <Compile Remove="cleanexit\**" />
+    <None Remove="cleanexit\**" />
   </ItemGroup>
 
   <!-- Opt-in install: dotnet build -c Release -p:Deploy=true copies the plugin into the game's BepInEx plugins folder. -->
