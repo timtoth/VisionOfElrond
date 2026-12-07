@@ -51,6 +51,63 @@ namespace JiMETestHarness
             return target.Rect.Value.center;
         }
 
+        private static readonly System.Reflection.FieldInfo RayHitField =
+            HarmonyLib.AccessTools.Field(typeof(UICamera), "mRayHitObject");
+
+        // What NGUI's own click raycast hits at a game-window point (gui space), like a real click would.
+        private static GameObject HitAt(float x, float y)
+        {
+            if (!UICamera.Raycast(new Vector3(x, Screen.height - y, 0f)))
+            {
+                return null;
+            }
+            return RayHitField.GetValue(null) as GameObject;
+        }
+
+        public static object At(float x, float y)
+        {
+            var go = HitAt(x, y);
+            if (go == null)
+            {
+                return new { hit = false };
+            }
+            var owner = OwnerOf(go.transform) ?? go;
+            return new
+            {
+                hit = true,
+                name = go.name,
+                path = PathOf(go.transform),
+                label = LabelOf(owner),
+                components = go.GetComponents<Component>().Select(c => c.GetType().Name).ToList(),
+            };
+        }
+
+        // A click without the real mouse: the same press/release/click messages NGUI sends for a real click,
+        // delivered to whatever its raycast hits at the point. Works with other windows in front of the game.
+        public static object Tap(float x, float y, bool force)
+        {
+            var go = HitAt(x, y) ?? throw new HarnessException($"Nothing clickable at {x},{y}.");
+            var label = LabelOf(OwnerOf(go.transform) ?? go);
+            if (!force && (Destructive.IsMatch(label ?? "") || Destructive.IsMatch(go.name)))
+            {
+                throw new HarnessException($"\"{label}\" looks destructive (delete/reset); pass force: true if you really mean it.");
+            }
+            UICamera.Notify(go, "OnPress", true);
+            UICamera.Notify(go, "OnPress", false);
+            UICamera.Notify(go, "OnClick", null);
+            return new { tapped = go.name, label, path = PathOf(go.transform) };
+        }
+
+        private static string PathOf(Transform t)
+        {
+            var parts = new List<string>();
+            for (; t != null && parts.Count < 6; t = t.parent)
+            {
+                parts.Insert(0, t.name);
+            }
+            return string.Join("/", parts);
+        }
+
         private static Entry Resolve(int? index, string label, bool force)
         {
             List<Entry> all = Find(null);
@@ -126,11 +183,40 @@ namespace JiMETestHarness
                 .ThenBy(e => e.Rect.HasValue ? e.Rect.Value.x : 0f).ToList();
         }
 
-        private static IEnumerable<MonoBehaviour> Candidates()
+        // NGUI buttons, plus any UI widget with a collider on a layer an NGUI camera sends events to: the game
+        // has custom click scripts (difficulty cards, hero portraits) that aren't UIButtons.
+        private static IEnumerable<Component> Candidates()
         {
             foreach (var b in UnityEngine.Object.FindObjectsOfType<UIButton>()) yield return b;
             foreach (var b in UnityEngine.Object.FindObjectsOfType<UIEventListener>()) yield return b;
             foreach (var b in UnityEngine.Object.FindObjectsOfType<UIToggle>()) yield return b;
+            foreach (var b in UnityEngine.Object.FindObjectsOfType<UIEventTrigger>()) yield return b;
+            var mask = 0;
+            foreach (var camera in UICamera.list)
+            {
+                if (camera != null && camera.enabled)
+                {
+                    mask |= camera.eventReceiverMask.value;
+                }
+            }
+            foreach (var c in UnityEngine.Object.FindObjectsOfType<Collider>())
+            {
+                if ((mask & (1 << c.gameObject.layer)) != 0 && c.GetComponent<UIWidget>() != null)
+                {
+                    yield return c;
+                }
+            }
+        }
+
+        private static bool IsClickable(Transform t)
+        {
+            if (t.GetComponent<UIButton>() != null || t.GetComponent<UIEventListener>() != null || t.GetComponent<UIToggle>() != null
+                || t.GetComponent<UIEventTrigger>() != null)
+            {
+                return true;
+            }
+            var collider = t.GetComponent<Collider>();
+            return collider != null && collider.enabled && t.GetComponent<UIWidget>() != null;
         }
 
         // Popup text is narrower: "reset your deck" is normal play, "reset adventure" or "delete" is not.
@@ -140,7 +226,7 @@ namespace JiMETestHarness
         {
             for (; t != null; t = t.parent)
             {
-                if (t.GetComponent<UIButton>() != null || t.GetComponent<UIEventListener>() != null || t.GetComponent<UIToggle>() != null)
+                if (IsClickable(t))
                 {
                     return t.gameObject;
                 }

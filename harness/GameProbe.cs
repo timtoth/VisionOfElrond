@@ -312,6 +312,41 @@ namespace JiMETestHarness
             throw new HarnessException($"No node with id {id}; ids come from /state.");
         }
 
+        // A token's PlayMaker script, read-only: every state with its actions (and message text, shortened) and
+        // transitions, so a test can see what clicking it would do without clicking.
+        public static object NodeScript(int id)
+        {
+            var node = FindNode(id);
+            var fsm = node.Fsm != null ? node.Fsm.Fsm : null;
+            if (fsm == null)
+            {
+                return new { id, name = node.name, script = (object)null };
+            }
+            return new
+            {
+                id,
+                name = node.name,
+                activeState = fsm.ActiveStateName,
+                globalTransitions = (fsm.GlobalTransitions ?? new HutongGames.PlayMaker.FsmTransition[0])
+                    .Where(t => t != null).Select(t => new { on = t.EventName, to = t.ToState }).ToList(),
+                states = (fsm.States ?? new HutongGames.PlayMaker.FsmState[0]).Where(s => s != null).Select(s => new
+                {
+                    name = s.Name,
+                    actions = (s.Actions ?? new HutongGames.PlayMaker.FsmStateAction[0]).Where(a => a != null).Select(a => new
+                    {
+                        type = a.GetType().Name,
+                        message = a is FFG.JIME.Actions.DisplayMessageBase m && m.Message != null && !string.IsNullOrEmpty(m.Message.Key)
+                            ? Shorten(Localize(m.Message.Key), 100) : null,
+                    }).ToList(),
+                    transitions = (s.Transitions ?? new HutongGames.PlayMaker.FsmTransition[0])
+                        .Where(t => t != null).Select(t => new { on = t.EventName, to = t.ToState }).ToList(),
+                }).ToList(),
+            };
+        }
+
+        private static string Shorten(string text, int max) =>
+            text == null || text.Length <= max ? text : text.Substring(0, max - 1) + "…";
+
         private static Camera WorldCamera()
         {
             if (!SingletonBehaviour<GameController>.IsInitialized)

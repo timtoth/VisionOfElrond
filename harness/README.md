@@ -45,6 +45,7 @@ crashing on close with BepInEx; `plugin cleanexit off` lets you compare without 
 | `ui <index or label> [-Real]` | Press any visible UI button by label or object name, e.g. `ui Load Game` or `ui Sprite_Options`; exact label, then exact name, then label substring. `-Real` clicks it with the real mouse, for controls that ignore NGUI's click message (e.g. the options gear). Delete/reset buttons are refused without `-Force` (also for `press` on a delete/reset-adventure popup) |
 | `press <index or label>` | Press a popup button, exactly like a click |
 | `click <nodeId>` | Click a map token or terrain piece |
+| `raw GET "/node/script?id=<nodeId>"` | A token's script, read-only: states, actions with message text, transitions (useful when a tooltip preview looks wrong) |
 | `focus <nodeId>` | Centre the camera on a node |
 | `hover <nodeId>` / `hover-enemy <enemyId>` | Move the real mouse over a node or an enemy icon |
 | `move <x> <y>` / `mouse` | Move the real mouse / read where the game sees it |
@@ -85,6 +86,6 @@ Useful checks for the overlay's current features:
 
 - The API answers within a frame or two; if the game is minimised, paused by Windows, or loading a
   scene, requests can time out (HTTP 503). Retry after a moment.
-- `hover` moves your actual mouse cursor, so leave the mouse alone while a test runs.
+- `hover`, `move`, `clickat` and `ui -Real` use your real mouse. They bring the game to the front first and refuse to run if another window is still under the cursor, so a click can never land in another app. Leave the mouse alone while a test runs. `front` brings the game forward on its own.
 - Turn the harness off with `[General] Enabled = false` in `BepInEx\config\com.timto.jimetestharness.cfg`,
   or `jime.ps1 plugin harness off` with the game closed.

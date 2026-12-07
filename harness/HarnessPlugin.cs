@@ -72,6 +72,7 @@ namespace JiMETestHarness
 
         private void Update()
         {
+            NativeMouse.Track();
             // Run work queued by API requests; game objects may only be touched on Unity's main thread.
             var budget = 32;
             while (budget-- > 0 && _mainThreadWork.TryDequeue(out var work))

@@ -110,6 +110,9 @@ Look
                              Screenshot; prints the PNG path.
   log [-After seq] [-Contains text] [-Max n]   Recent log lines from all plugins and Unity.
   mouse                      Where the game sees the mouse.
+  front                      Bring the game window to the front (hover and real clicks refuse to run while it's covered).
+  at <x> <y>                 What a click at that point would hit.
+  tap <x> <y> [-Force]       Click at a point through NGUI, without the real mouse (works with other windows in front).
 
 Act
   buttons [-Contains text]   Every visible menu/UI button with its index, label and screen box.
@@ -187,6 +190,9 @@ Act
         Out-Json (Invoke-Harness GET "/log$q")
     }
     "mouse" { Out-Json (Invoke-Harness GET "/mouse") }
+    "front" { Out-Json (Invoke-Harness POST "/window/focus") }
+    "at" { Out-Json (Invoke-Harness GET ("/ui/at?x=" + [int](Arg 0 "x") + "&y=" + [int](Arg 1 "y"))) }
+    "tap" { $body = @{ x = [double](Arg 0 "x"); y = [double](Arg 1 "y") }; if ($Force) { $body.force = $true }; Out-Json (Invoke-Harness POST "/ui/tap" $body) }
     "buttons" {
         $q = if ($Contains) { "?contains=" + [uri]::EscapeDataString($Contains) } else { "" }
         Out-Json (Invoke-Harness GET "/ui/buttons$q")

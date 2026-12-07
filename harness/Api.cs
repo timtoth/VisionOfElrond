@@ -33,13 +33,21 @@ namespace JiMETestHarness
                 (b, q) => Main(() => UiProbe.Press(b.Value<int?>("index"), b.Value<string>("label"), b.Value<bool?>("force") ?? false)));
             Add("POST /node/click", "Click a map node (token or terrain) like a mouse click. Body: {id} from /state.",
                 (b, q) => Main(() => GameProbe.ClickNode(RequireId(b))));
+            Add("GET /node/script", "A token's script, read-only: states, actions (with message text) and transitions. ?id= from /state.",
+                (b, q) => Main(() => GameProbe.NodeScript((int)Long(q, "id"))));
             Add("POST /node/focus", "Move the camera to a map node. Body: {id}.",
                 (b, q) => Main(() => GameProbe.FocusNode(RequireId(b))));
             Add("POST /node/hover", "Move the real mouse over a map node. Body: {id}.",
                 (b, q) => Main(() => MoveMouse(GameProbe.NodeScreenPoint(RequireId(b)))));
             Add("POST /enemy/hover", "Move the real mouse over an enemy's icon in the enemy bar. Body: {id} from /state enemies.",
                 (b, q) => Main(() => MoveMouse(GameProbe.EnemyIconPoint(RequireId(b)))));
-            Add("POST /mouse/move", "Move the real mouse to a game-window point. Body: {x, y} in pixels from the window's top-left.",
+            Add("GET /ui/at", "What a click at a game-window point would hit (NGUI's own raycast). ?x=&y=",
+                (b, q) => Main(() => UiProbe.At((float)Long(q, "x"), (float)Long(q, "y"))));
+            Add("POST /ui/tap", "Click at a game-window point without the real mouse: NGUI press/release/click on whatever its raycast hits. Body: {x, y, force?}.",
+                (b, q) => Main(() => UiProbe.Tap(Require<float>(b, "x"), Require<float>(b, "y"), b.Value<bool?>("force") ?? false)));
+            Add("POST /window/focus","Bring the game window to the front (real mouse input is refused while another window covers it).",
+                (b, q) => Main(NativeMouse.Focus));
+            Add("POST /mouse/move","Move the real mouse to a game-window point. Body: {x, y} in pixels from the window's top-left.",
                 (b, q) => Main(() => MoveMouse(new UnityEngine.Vector2(Require<float>(b, "x"), Require<float>(b, "y")))));
             Add("POST /mouse/click", "A real left click (moves the real mouse). Body: {x, y} in game-window pixels, or omit them to click where the mouse is.",
                 (b, q) =>
