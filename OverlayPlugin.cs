@@ -29,6 +29,7 @@ namespace JiMEOverlay
         // UI scales with height). A panel in the left column stays narrower than this so it doesn't cover the bar.
         private const float LeftColumnRight = 0.28f;
         private const float MinPanelWidth = 220f;
+        private const float MinimalWidth = 200f; // minimal view's width at the default font size
 
         private ConfigEntry<KeyboardShortcut> _toggleKey;
         private ConfigEntry<bool> _visibleOnStart;
@@ -56,6 +57,9 @@ namespace JiMEOverlay
         // Enemies only show once any have appeared in this adventure, so enemy-free adventures never show the section.
         private string _enemiesSeenAdventure;
 
+        private ConfigEntry<bool> _startMinimized;
+        private bool _minimized; // minimal view: just the timer and token counts
+
         private bool _visible;
         private bool _blockingGameInput;
         private float _opacity = 1f;
@@ -74,6 +78,7 @@ namespace JiMEOverlay
         {
             _toggleKey = Config.Bind("General", "ToggleKey", new KeyboardShortcut(KeyCode.F8), "Key that shows or hides the overlay.");
             _visibleOnStart = Config.Bind("General", "VisibleOnStart", true, "Show the overlay when the game launches.");
+            _startMinimized = Config.Bind("General", "StartMinimized", true, "Start in the minimal view (session time and search/person token counts). The More / Less button on the panel switches views.");
             _windowX = Config.Bind("Window", "X", 20f, "Overlay left position in pixels.");
             _windowY = Config.Bind("Window", "Y", 20f, "Overlay top position in pixels.");
             _extraSetupItems = Config.Bind("Setup", "ExtraItems", "", "Extra Round 0 checklist items, separated by |. Example: Set out dice|Deal damage and fear decks");
@@ -97,6 +102,7 @@ namespace JiMEOverlay
             PromptReminders.Init(Config, Logger, PluginGuid, dataDir);
 
             _visible = _visibleOnStart.Value;
+            _minimized = _startMinimized.Value;
             _windowRect = new Rect(_windowX.Value, _windowY.Value, 300f, 120f);
             _sessionStart = Time.realtimeSinceStartup;
 
@@ -227,7 +233,7 @@ namespace JiMEOverlay
         // Grows with the text, but while the panel sits in the left column it stops short of the threat bar.
         private float PanelWidth(int size)
         {
-            var width = BaseWidth * size / DefaultFontSize;
+            var width = (_minimized ? MinimalWidth : BaseWidth) * size / DefaultFontSize;
             var columnRight = LeftColumnRight * Screen.height;
             if (_windowRect.x < columnRight)
             {
@@ -336,10 +342,58 @@ namespace JiMEOverlay
             GUI.DragWindow();
         }
 
-        private void DrawContents()
+        private string SessionTime()
         {
             var elapsed = TimeSpan.FromSeconds(Time.realtimeSinceStartup - _sessionStart);
-            GUILayout.Label($"Session time: {(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}");
+            return $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        }
+
+        // Minimal view: session time and how many search and person tokens are on the board, plus the way back.
+        private void DrawMinimal()
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Session time: {SessionTime()}");
+            if (GUILayout.Button("More", GUILayout.ExpandWidth(false)))
+            {
+                _minimized = false;
+            }
+            GUILayout.EndHorizontal();
+
+            var snap = _snapshot;
+            if (snap.InAdventure)
+            {
+                int search = 0, person = 0;
+                foreach (var token in snap.Tokens)
+                {
+                    if (token.Type == "Search")
+                    {
+                        search++;
+                    }
+                    else if (token.Type.StartsWith("Person"))
+                    {
+                        person++;
+                    }
+                }
+                GUILayout.Label($"Search tokens: {search}");
+                GUILayout.Label($"Person tokens: {person}");
+            }
+        }
+
+        private void DrawContents()
+        {
+            if (_minimized)
+            {
+                DrawMinimal();
+                return;
+            }
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Session time: {SessionTime()}");
+            if (GUILayout.Button("Less", GUILayout.ExpandWidth(false)))
+            {
+                _minimized = true;
+            }
+            GUILayout.EndHorizontal();
 
             var snap = _snapshot;
             if (!snap.InAdventure)
