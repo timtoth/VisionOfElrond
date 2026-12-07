@@ -31,6 +31,8 @@ With the game closed:
 `start` launches the game through Steam and waits until the harness answers. The overlay can be
 switched on or off for the next launch with `.\harness\jime.ps1 plugin overlay on` (or `off`).
 `install overlay` rebuilds the overlay into the game while keeping its on/off state.
+`install cleanexit` installs the Clean Exit plugin (see the main README), which stops the game
+crashing on close with BepInEx; `plugin cleanexit off` lets you compare without it.
 
 ## Commands
 
@@ -50,7 +52,8 @@ switched on or off for the next launch with `.\harness\jime.ps1 plugin overlay o
 | `shot [-Name n] [-Region r] [-Scale s] [-Padding p]` | Screenshot. Regions: `popup`, `tooltip` (overlay's), `panel` (overlay's), or `'x,y,width,height'` |
 | `overlay` | The overlay's panel and tooltip: visible, text, what's hovered, on-screen boxes |
 | `log [-After seq] [-Contains text]` | Recent log lines from every plugin and Unity, numbered; pass the last number back as `-After` |
-| `start` / `quit` | Launch through Steam and wait / close the game |
+| `start` / `quit` | Launch through Steam and wait / close the game and wait for it to exit; `quit` reports the exit code and whether Windows logged a crash (`crashed`) |
+| `install [harness|overlay|cleanexit]` / `plugin <name> <on|off>` | Build a plugin into the game / turn one on or off for the next launch (game closed) |
 | `raw <GET|POST> <path> [json]` | Call any endpoint; `raw GET /` lists them all |
 
 ## AI-guided testing

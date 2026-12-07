@@ -68,6 +68,15 @@ function Set-PluginEnabled([string] $Plugin, [bool] $Enabled) {
     @{ plugin = $Plugin; enabled = (Test-Path $on); disabledCopy = (Test-Path $off) }
 }
 
+function Get-PluginName([string] $which) {
+    switch ($which) {
+        "overlay" { "JiMEOverlay" }
+        "harness" { "JiMETestHarness" }
+        "cleanexit" { "JiMECleanExit" }
+        default { throw "Plugin must be overlay, harness or cleanexit." }
+    }
+}
+
 function Parse-Region([string] $value) {
     if (-not $value) { return $null }
     if ($value -in "popup", "tooltip", "panel") { return $value }
@@ -88,10 +97,10 @@ JiME Test Harness client. Every command prints JSON.
 
 Game
   start                      Launch the game through Steam and wait until the harness answers.
-  quit                       Close the game.
   status                     Harness and game status.
-  install [harness|overlay]  Build and install a plugin into the game (game must be closed; default harness).
-  plugin <overlay|harness> <on|off>   Enable or disable a plugin for the next launch (game must be closed).
+  quit                       Close the game; reports its exit code and any Windows crash event.
+  install [harness|overlay|cleanexit]  Build and install a plugin into the game (game must be closed; default harness).
+  plugin <overlay|harness|cleanexit> <on|off>   Enable or disable a plugin for the next launch (game must be closed).
 
 Look
   state [-All]               Adventure, round, threat, heroes, enemies, map nodes (with ids and screen points), popup.
@@ -123,19 +132,31 @@ Act
     "quit" {
         if (-not (Test-GameRunning)) { Out-Json @{ quitting = $false; reason = "The game isn't running." }; break }
         $forced = $false
+        $since = Get-Date
+        $proc = Get-Process -Name JiME | Select-Object -First 1
+        $null = $proc.Handle  # keep a handle so the exit code can be read after the process ends
         try { Invoke-Harness POST "/quit" | Out-Null } catch { Stop-Process -Name JiME; $forced = $true }
         # Wait for the process to end so a following install doesn't find the plugin file locked.
         $deadline = (Get-Date).AddSeconds(90)
         while ((Test-GameRunning) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
         if (Test-GameRunning) { Stop-Process -Name JiME -Force; $forced = $true; Start-Sleep 2 }
-        Out-Json @{ quit = -not (Test-GameRunning); forced = $forced }
+        # Windows logs an APPCRASH (Application Error, id 1000) a moment after a crash.
+        Start-Sleep 3
+        $crash = Get-WinEvent -FilterHashtable @{ LogName = "Application"; Id = 1000; StartTime = $since } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match "JiME\.exe" } | Select-Object -First 1
+        $exitCode = if ($proc.HasExited) { $proc.ExitCode } else { $null }
+        Out-Json @{ quit = -not (Test-GameRunning); forced = $forced; exitCode = $exitCode; crashed = [bool]$crash; crash = $(if ($crash) { ($crash.Message -split "`n")[0..2] -join " " } else { $null }) }
     }
     "status" { Out-Json (Invoke-Harness GET "/status") }
     "install" {
         if (Test-GameRunning) { throw "Close the game first: the plugin file is in use while it runs." }
         $which = if ($Rest) { $Rest[0] } else { "harness" }
-        $project = switch ($which) { "harness" { Join-Path $PSScriptRoot "JiMETestHarness.csproj" } "overlay" { Join-Path $RepoDir "JiMEOverlay.csproj" } default { throw "install harness|overlay" } }
-        $plugin = if ($which -eq "harness") { "JiMETestHarness" } else { "JiMEOverlay" }
+        $plugin = Get-PluginName $which
+        $project = switch ($which) {
+            "harness" { Join-Path $PSScriptRoot "JiMETestHarness.csproj" }
+            "overlay" { Join-Path $RepoDir "JiMEOverlay.csproj" }
+            "cleanexit" { Join-Path $RepoDir "cleanexit\JiMECleanExit.csproj" }
+        }
         $dll = Join-Path $PluginsDir "$plugin\$plugin.dll"
         # Keep the plugin's on/off state: a disabled plugin gets its disabled copy replaced, not re-enabled.
         $wasDisabled = (Test-Path "$dll.disabled") -and -not (Test-Path $dll)
@@ -145,7 +166,7 @@ Act
         Out-Json @{ installed = $which; enabled = (Test-Path $dll) }
     }
     "plugin" {
-        $plugin = switch (Arg 0 "plugin name") { "overlay" { "JiMEOverlay" } "harness" { "JiMETestHarness" } default { throw "plugin overlay|harness on|off" } }
+        $plugin = Get-PluginName (Arg 0 "plugin name")
         $state = Arg 1 "on|off"
         Out-Json (Set-PluginEnabled $plugin ($state -eq "on"))
     }
