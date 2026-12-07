@@ -193,9 +193,9 @@ namespace JiMEOverlay
             var baseKey = nameKey.StartsWith("TERRAIN_NODE_") ? nameKey.Substring("TERRAIN_NODE_".Length) : nameKey;
             var info = FirstLocalized($"TERRAIN_NODE_INFO_{baseKey}", $"{nameKey}_REMINDER");
             var sb = new StringBuilder(info != null ? GameText.ToOverlay(info, nameIcons: false) : $"<b>{GameSnapshot.Localize(nameKey)}</b>");
-            if (TokenTracker.TryPreview(node, out _, out var options) && options != null && options.Count > 0)
+            if (TokenTracker.TryPreview(node, out _, out var options))
             {
-                sb.Append("\n<b>Options:</b> ").Append(string.Join(" · ", options));
+                AppendOptions(sb, options);
             }
             return sb.ToString();
         }
@@ -241,9 +241,20 @@ namespace JiMEOverlay
             {
                 sb.Append('\n').Append(summary);
             }
-            if (options != null && options.Count > 0)
+            AppendOptions(sb, options);
+        }
+
+        // One option per line, so each choice reads on its own.
+        private static void AppendOptions(StringBuilder sb, List<string> options)
+        {
+            if (options == null || options.Count == 0)
             {
-                sb.Append("\n<b>Options:</b> ").Append(string.Join(" · ", options));
+                return;
+            }
+            sb.Append("\n<b>Options:</b>");
+            foreach (var option in options)
+            {
+                sb.Append('\n').Append(option.Trim());
             }
         }
 

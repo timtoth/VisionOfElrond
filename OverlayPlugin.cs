@@ -42,6 +42,7 @@ namespace JiMEOverlay
         private ConfigEntry<bool> _tooltipsEnabled;
         private ConfigEntry<bool> _previewTokens;
         private ConfigEntry<bool> _gameStyleTooltips;
+        private ConfigEntry<float> _tooltipTextScale;
 
         private const float TooltipBaseWidth = 280f; // tooltip width at the default font size
         private const int GameStyleExtraFontSize = 4; // the game's serif font reads small at the panel's size
@@ -89,6 +90,7 @@ namespace JiMEOverlay
             _tooltipsEnabled = Config.Bind("Tooltips", "Enabled", true, "Show tooltips when hovering map tokens and enemies in the enemy bar, even while the panel is hidden.");
             _previewTokens = Config.Bind("Tooltips", "PreviewTokens", true, "For tokens nobody has clicked yet, show the prompt and options a click would show. Turn off to only show what you've already seen.");
             _gameStyleTooltips = Config.Bind("Tooltips", "GameStyle", true, "Draw tooltips with the game's own popup frame, font and colours. Turn off for the overlay panel's style.");
+            _tooltipTextScale = Config.Bind("Tooltips", "TextScale", 1.5f, new ConfigDescription("Tooltip text size relative to the panel's text, so tooltips read from across the table.", new AcceptableValueRange<float>(0.5f, 3f)));
             _tooltips = new HoverTooltips(Logger);
             _gameStyle = new GameStyle(Logger);
 
@@ -257,7 +259,8 @@ namespace JiMEOverlay
                 _tooltipStyle = new GUIStyle(GUI.skin.label) { richText = true, wordWrap = true };
             }
             var useGame = _gameStyleTooltips.Value && _gameStyle.TryLoad();
-            var size = CurrentFontSize + (useGame && _gameStyle.Font != null ? Mathf.RoundToInt(GameStyleExtraFontSize * ResolutionScale) : 0);
+            var baseSize = CurrentFontSize + (useGame && _gameStyle.Font != null ? Mathf.RoundToInt(GameStyleExtraFontSize * ResolutionScale) : 0);
+            var size = Mathf.RoundToInt(baseSize * Mathf.Clamp(_tooltipTextScale.Value, 0.5f, 3f));
             _tooltipStyle.fontSize = size;
             _tooltipStyle.font = useGame ? _gameStyle.Font : null;
             _tooltipStyle.normal.textColor = useGame ? _gameStyle.TextColor : GUI.skin.label.normal.textColor;
