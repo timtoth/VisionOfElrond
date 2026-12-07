@@ -182,7 +182,8 @@ namespace JiMEOverlay
                 {
                     return false;
                 }
-                var cacheKey = $"{node.GetInstanceID()}:{state.Name}";
+                // The script's flags decide which branch a click takes (e.g. "talked to him before?"), so they're part of the key.
+                var cacheKey = $"{node.GetInstanceID()}:{state.Name}:{BoolFingerprint(fsm)}";
                 if (_previewCache.TryGetValue(cacheKey, out var cached))
                 {
                     summary = cached?.Summary;
@@ -200,7 +201,7 @@ namespace JiMEOverlay
                         break;
                     }
                     found = ReadMessage(target);
-                    next = found == null ? FindTransition(target, "FINISHED") : null;
+                    next = found == null ? NextState(target) : null;
                 }
                 _previewCache[cacheKey] = found;
                 summary = found?.Summary;
@@ -215,6 +216,47 @@ namespace JiMEOverlay
         }
 
         private static readonly Dictionary<string, Record> _previewCache = new Dictionary<string, Record>();
+
+        // Where a state without a message goes next: FINISHED, or the branch its yes/no test would take right now,
+        // or its only way out. Null if it can't be told without running the script.
+        private static string NextState(HutongGames.PlayMaker.FsmState state)
+        {
+            var finished = FindTransition(state, "FINISHED");
+            if (finished != null)
+            {
+                return finished;
+            }
+            if (state.Actions != null)
+            {
+                foreach (var action in state.Actions)
+                {
+                    if (action == null || action.GetType().Name != "BoolTest")
+                    {
+                        continue;
+                    }
+                    var t = Traverse.Create(action);
+                    var variable = t.Field("boolVariable").GetValue<HutongGames.PlayMaker.FsmBool>();
+                    var ev = t.Field(variable != null && variable.Value ? "isTrue" : "isFalse").GetValue<HutongGames.PlayMaker.FsmEvent>();
+                    return ev != null ? FindTransition(state, ev.Name) : null;
+                }
+            }
+            return state.Transitions != null && state.Transitions.Length == 1 ? state.Transitions[0].ToState : null;
+        }
+
+        private static string BoolFingerprint(HutongGames.PlayMaker.Fsm fsm)
+        {
+            var bools = fsm.Variables != null ? fsm.Variables.BoolVariables : null;
+            if (bools == null || bools.Length == 0)
+            {
+                return "";
+            }
+            var chars = new char[bools.Length];
+            for (int i = 0; i < bools.Length; i++)
+            {
+                chars[i] = bools[i] != null && bools[i].Value ? '1' : '0';
+            }
+            return new string(chars);
+        }
 
         private static string FindTransition(HutongGames.PlayMaker.FsmState state, string eventName)
         {

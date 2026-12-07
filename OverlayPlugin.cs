@@ -23,7 +23,12 @@ namespace JiMEOverlay
         private const int MinFontSize = 9;
         private const int MaxFontSize = 28;
         private const float BaseWidth = 300f; // panel width at the default font size
-        private const int DefaultFontSize = 13;
+        private const int DefaultFontSize = 14;
+        private const float ReferenceHeight = 1080f; // text sizes are set for a 1080-pixel-high screen and scale from there
+        // The game's threat bar starts about this far from the left edge (as a fraction of screen height, since its
+        // UI scales with height). A panel in the left column stays narrower than this so it doesn't cover the bar.
+        private const float LeftColumnRight = 0.28f;
+        private const float MinPanelWidth = 220f;
 
         private ConfigEntry<KeyboardShortcut> _toggleKey;
         private ConfigEntry<bool> _visibleOnStart;
@@ -56,6 +61,7 @@ namespace JiMEOverlay
         private float _opacity = 1f;
         private Texture2D _backdrop;
         private GUIStyle _windowStyle;
+        private GUISkin _panelSkin;
         private readonly SetupChecklist _setup = new SetupChecklist();
         private Rect _windowRect;
         private float _sessionStart;
@@ -71,9 +77,10 @@ namespace JiMEOverlay
             _windowX = Config.Bind("Window", "X", 20f, "Overlay left position in pixels.");
             _windowY = Config.Bind("Window", "Y", 20f, "Overlay top position in pixels.");
             _extraSetupItems = Config.Bind("Setup", "ExtraItems", "", "Extra Round 0 checklist items, separated by |. Example: Set out dice|Deal damage and fear decks");
-            _idleOpacity = Config.Bind("Window", "IdleOpacity", 0.6f, new ConfigDescription("Panel opacity when the mouse is elsewhere.", new AcceptableValueRange<float>(0.1f, 1f)));
-            _hoverOpacity = Config.Bind("Window", "HoverOpacity", 1f, new ConfigDescription("Panel opacity while the mouse is over it.", new AcceptableValueRange<float>(0.1f, 1f)));
-            _fontSize = Config.Bind("Window", "FontSize", DefaultFontSize, new ConfigDescription("Panel text size; also adjustable with the A- / A+ buttons on the panel.", new AcceptableValueRange<int>(MinFontSize, MaxFontSize)));
+            _idleOpacity = Config.Bind("Window", "IdleOpacity", 0.6f, new ConfigDescription("Panel background opacity when the mouse is elsewhere. The text stays solid.", new AcceptableValueRange<float>(0.1f, 1f)));
+            _hoverOpacity = Config.Bind("Window", "HoverOpacity", 1f, new ConfigDescription("Panel background opacity while the mouse is over it.", new AcceptableValueRange<float>(0.1f, 1f)));
+            // Replaces the old FontSize setting, which was in screen pixels and so came out tiny on high-resolution screens.
+            _fontSize = Config.Bind("Window", "TextSize", DefaultFontSize, new ConfigDescription("Panel text size as it would be on a 1080p screen; it scales up with higher resolutions. Also adjustable with the A- / A+ buttons on the panel.", new AcceptableValueRange<int>(MinFontSize, MaxFontSize)));
             _tooltipsEnabled = Config.Bind("Tooltips", "Enabled", true, "Show tooltips when hovering map tokens and enemies in the enemy bar, even while the panel is hidden.");
             _previewTokens = Config.Bind("Tooltips", "PreviewTokens", true, "For tokens nobody has clicked yet, show the prompt and options a click would show. Turn off to only show what you've already seen.");
             _gameStyleTooltips = Config.Bind("Tooltips", "GameStyle", true, "Draw tooltips with the game's own popup frame, font and colours. Turn off for the overlay panel's style.");
@@ -182,10 +189,13 @@ namespace JiMEOverlay
             }
 
             // The default window skin is partly transparent, so a dark backdrop underneath lets hover read as solid.
+            // Only the background fades when the mouse is elsewhere; the text stays solid so it reads over light map areas.
             var oldColor = GUI.color;
+            var oldBackground = GUI.backgroundColor;
             GUI.color = new Color(1f, 1f, 1f, _opacity * 0.85f);
             GUI.DrawTexture(_windowRect, _backdrop);
-            GUI.color = new Color(1f, 1f, 1f, _opacity);
+            GUI.color = Color.white;
+            GUI.backgroundColor = new Color(1f, 1f, 1f, _opacity);
 
             // The window frame gets its own style so its title scales; the contents scale inside DrawWindow,
             // because Unity runs window contents later in the frame, not during this call.
@@ -197,9 +207,10 @@ namespace JiMEOverlay
             _windowStyle.fontSize = size;
 
             // Height 0 lets the panel shrink back when content gets shorter.
-            var width = BaseWidth * size / DefaultFontSize;
+            var width = PanelWidth(size);
             var newRect = GUILayout.Window(WindowId, new Rect(_windowRect.x, _windowRect.y, width, 0f), DrawWindow, PluginName, _windowStyle, GUILayout.Width(width));
             GUI.color = oldColor;
+            GUI.backgroundColor = oldBackground;
             if (newRect.position != _windowRect.position)
             {
                 _windowX.Value = newRect.x;
@@ -208,7 +219,22 @@ namespace JiMEOverlay
             _windowRect = newRect;
         }
 
-        private int CurrentFontSize => Mathf.Clamp(_fontSize.Value, MinFontSize, MaxFontSize);
+        // The configured size is for a 1080p screen; larger screens scale it up so it matches the game's own text.
+        private static float ResolutionScale => Mathf.Max(1f, Screen.height / ReferenceHeight);
+
+        private int CurrentFontSize => Mathf.RoundToInt(Mathf.Clamp(_fontSize.Value, MinFontSize, MaxFontSize) * ResolutionScale);
+
+        // Grows with the text, but while the panel sits in the left column it stops short of the threat bar.
+        private float PanelWidth(int size)
+        {
+            var width = BaseWidth * size / DefaultFontSize;
+            var columnRight = LeftColumnRight * Screen.height;
+            if (_windowRect.x < columnRight)
+            {
+                width = Mathf.Min(width, Mathf.Max(MinPanelWidth * ResolutionScale, columnRight - _windowRect.x));
+            }
+            return width;
+        }
 
         // Drawn next to the cursor and kept on screen. By default it borrows the game's popup frame, font and
         // colours (see GameStyle); otherwise, or if those can't be found, it uses the panel's dark backdrop.
@@ -225,7 +251,7 @@ namespace JiMEOverlay
                 _tooltipStyle = new GUIStyle(GUI.skin.label) { richText = true, wordWrap = true };
             }
             var useGame = _gameStyleTooltips.Value && _gameStyle.TryLoad();
-            var size = CurrentFontSize + (useGame && _gameStyle.Font != null ? GameStyleExtraFontSize : 0);
+            var size = CurrentFontSize + (useGame && _gameStyle.Font != null ? Mathf.RoundToInt(GameStyleExtraFontSize * ResolutionScale) : 0);
             _tooltipStyle.fontSize = size;
             _tooltipStyle.font = useGame ? _gameStyle.Font : null;
             _tooltipStyle.normal.textColor = useGame ? _gameStyle.TextColor : GUI.skin.label.normal.textColor;
@@ -287,18 +313,25 @@ namespace JiMEOverlay
         private void DrawWindow(int id)
         {
             // Apply the panel's text size to the shared skin while drawing this panel only, then restore it.
-            var skin = GUI.skin;
-            var oldSizes = new[] { skin.label.fontSize, skin.button.fontSize, skin.toggle.fontSize };
-            skin.label.fontSize = skin.button.fontSize = skin.toggle.fontSize = CurrentFontSize;
+            // The panel draws with its own copy of the skin. Unity measures layout entries after this function
+            // returns, so changing the shared skin only for the duration of the call gets measured with the old
+            // sizes (lines clipped, no wrapping).
+            var oldSkin = GUI.skin;
+            if (_panelSkin == null)
+            {
+                _panelSkin = Instantiate(oldSkin);
+                // Long lines (checklist items especially) wrap instead of widening the panel over the game's HUD.
+                _panelSkin.label.wordWrap = _panelSkin.toggle.wordWrap = true;
+            }
+            _panelSkin.label.fontSize = _panelSkin.button.fontSize = _panelSkin.toggle.fontSize = CurrentFontSize;
+            GUI.skin = _panelSkin;
             try
             {
                 DrawContents();
             }
             finally
             {
-                skin.label.fontSize = oldSizes[0];
-                skin.button.fontSize = oldSizes[1];
-                skin.toggle.fontSize = oldSizes[2];
+                GUI.skin = oldSkin;
             }
             GUI.DragWindow();
         }
